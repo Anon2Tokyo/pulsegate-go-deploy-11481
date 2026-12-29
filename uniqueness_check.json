@@ -1,13 +1,14 @@
 {
   "benchmark_id": "pulsegate-go-deploy-11481",
   "order_id": 20494,
-  "generated_at_utc": "2026-12-29T17:11:14Z",
-  "total_hashed_files": 139,
+  "generated_at_utc": "2026-12-29T17:55:37Z",
+  "total_hashed_files": 140,
   "files": {
     "LICENSE": "f60014cdd29c8c624e36733ab519795f97076ff5af9049682fa2c8aed3a07e50",
     "PROVENANCE.md": "1823f9db45ca46e570d15ade926e8e2dad99a2491e0cc5f94477c660d9476605",
     "README.md": "618a7eca7cd3cfd78b390f241677bf0d1b2656518af7542bfa3054c828e6b395",
     "TASK_SPEC_AND_ALIGNMENT.md": "b508886d311f3f076b62273bce46a7cd862493c765f6a827b1a657e9237d204b",
+    ".github/workflows/docker-smoke.yml": "5aa7c583c8093f4cfee6535d3b2c592f17dac00c31095d66382fa958832fd504",
     "01_prompt/ACCEPTANCE_RUBRIC.md": "e0a366039d99835ab64452e77fe693d2e7e65fa2c1b55bce82b0965b6bfa0b5c",
     "01_prompt/TASK.md": "cc30d15dc77597edb8a3acce4f9fec94a89e10b0bbae3c5bf3300da96e898792",
     "02_initial_workspace/Dockerfile": "429c32d733663d52ef9ec4aae957e7bd9c19a468197b7e9e3906d579f456523f",

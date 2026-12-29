@@ -1,0 +1,109 @@
+name: Docker Compose End-to-End Smoke
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  docker-compose-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify Docker & Compose versions
+        run: |
+          docker --version
+          docker compose version
+
+      - name: Verify 02_initial_workspace D1 glibc crash on Alpine
+        run: |
+          cd 02_initial_workspace
+          docker build -t pulsegate-init-d1 .
+          if docker run --rm pulsegate-init-d1; then
+            echo "ERROR: Expected initial workspace binary to crash on Alpine due to D1 CGO/glibc linkage"
+            exit 1
+          else
+            echo "OK: 02_initial_workspace crashed on Alpine as expected (D1 reproduced)"
+          fi
+
+      - name: Smoke Test solution_a with Docker Compose
+        run: |
+          cd 03_reference_solutions/solution_a
+          docker compose up --build -d
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8080/healthz >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          sleep 3
+          docker compose ps
+          echo "--- healthz ---"
+          curl -sf http://127.0.0.1:8080/healthz && echo ""
+          echo "--- charge 1 ---"
+          R1=$(curl -sf -X POST http://127.0.0.1:8080/api/v1/billing/charge \
+            -H 'Content-Type: application/json' \
+            -d '{"account_id":"gh-a-1","amount_cents":250,"idempotency_key":"gh-a-k1"}')
+          echo "$R1"
+          echo "$R1" | grep -q '"balance_cents":250'
+          echo "$R1" | grep -q '"replayed":false'
+          echo "--- idempotent replay ---"
+          R2=$(curl -sf -X POST http://127.0.0.1:8080/api/v1/billing/charge \
+            -H 'Content-Type: application/json' \
+            -d '{"account_id":"gh-a-1","amount_cents":250,"idempotency_key":"gh-a-k1"}')
+          echo "$R2"
+          echo "$R2" | grep -q '"balance_cents":250'
+          echo "$R2" | grep -q '"replayed":true'
+          echo "--- account balance ---"
+          ACC=$(curl -sf http://127.0.0.1:8080/api/v1/billing/accounts/gh-a-1)
+          echo "$ACC"
+          echo "$ACC" | grep -q '"balance_cents":250'
+          echo "$ACC" | grep -q '"charge_count":1'
+          echo "--- risk deny 403 ---"
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8080/api/v1/billing/charge \
+            -H 'Content-Type: application/json' \
+            -d '{"account_id":"gh-a-1","amount_cents":2500000,"idempotency_key":"gh-a-deny"}')
+          test "$CODE" = "403"
+          docker compose down -v
+
+      - name: Smoke Test solution_b with Docker Compose
+        run: |
+          cd 03_reference_solutions/solution_b
+          docker compose up --build -d
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8080/healthz >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          sleep 3
+          docker compose ps
+          echo "--- healthz ---"
+          curl -sf http://127.0.0.1:8080/healthz && echo ""
+          echo "--- charge 1 ---"
+          R1=$(curl -sf -X POST http://127.0.0.1:8080/api/v1/billing/charge \
+            -H 'Content-Type: application/json' \
+            -d '{"account_id":"gh-b-1","amount_cents":420,"idempotency_key":"gh-b-k1"}')
+          echo "$R1"
+          echo "$R1" | grep -q '"balance_cents":420'
+          echo "$R1" | grep -q '"replayed":false'
+          echo "--- idempotent replay ---"
+          R2=$(curl -sf -X POST http://127.0.0.1:8080/api/v1/billing/charge \
+            -H 'Content-Type: application/json' \
+            -d '{"account_id":"gh-b-1","amount_cents":420,"idempotency_key":"gh-b-k1"}')
+          echo "$R2"
+          echo "$R2" | grep -q '"balance_cents":420'
+          echo "$R2" | grep -q '"replayed":true'
+          echo "--- account balance ---"
+          ACC=$(curl -sf http://127.0.0.1:8080/api/v1/billing/accounts/gh-b-1)
+          echo "$ACC"
+          echo "$ACC" | grep -q '"balance_cents":420'
+          echo "$ACC" | grep -q '"charge_count":1'
+          echo "--- risk deny 403 ---"
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8080/api/v1/billing/charge \
+            -H 'Content-Type: application/json' \
+            -d '{"account_id":"gh-b-1","amount_cents":2500000,"idempotency_key":"gh-b-deny"}')
+          test "$CODE" = "403"
+          docker compose down -v
