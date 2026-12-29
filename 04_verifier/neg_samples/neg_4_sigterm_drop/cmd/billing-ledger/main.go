@@ -287,7 +287,9 @@ func recordChargeTx(ctx context.Context, pool *pgwire.Pool, req chargeReq) (int6
 		committed := false
 		defer func() {
 			if !committed {
-				_, _ = c.Query(context.Background(), "ROLLBACK")
+				rbCtx, rbCancel := context.WithTimeout(context.Background(), 2*time.Second)
+				_, _ = c.Query(rbCtx, "ROLLBACK")
+				rbCancel()
 			}
 		}()
 

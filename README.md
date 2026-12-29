@@ -15,6 +15,7 @@ A clean-room, expert-level **Go Microservices Deployment Troubleshooting** bench
 - `TASK_SPEC_AND_ALIGNMENT.md` — 1-to-1 alignment against acceptance criteria (`AC-1`–`AC-5`).
 - `LICENSE` & `PROVENANCE.md` — MIT License + explicit AI training/evaluation/modification grant and clean-room provenance.
 - `uniqueness_check.json` — SHA-256 fingerprints of all repository files.
+- `.github/workflows/docker-smoke.yml` — Automated GitHub Actions live Docker Engine / Docker Compose v2 smoke test workflow.
 
 ## Quick Start
 

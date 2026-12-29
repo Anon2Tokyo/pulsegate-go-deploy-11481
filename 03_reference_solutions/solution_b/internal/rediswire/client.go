@@ -181,6 +181,9 @@ func readResp(r *bufio.Reader) (string, error) {
 		if n < 0 {
 			return "", nil
 		}
+		if n > 64<<20 {
+			return "", errors.New("rediswire: bulk string too large")
+		}
 		buf := make([]byte, n+2)
 		if _, err := io.ReadFull(r, buf); err != nil {
 			return "", err

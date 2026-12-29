@@ -47,5 +47,6 @@ Starting from `02_initial_workspace/`, diagnose and fix all **6 production deplo
   - `GET /healthz` -> `200 OK`
   - `GET /readyz` -> `200 OK` when ready; `503 Service Unavailable` when draining or local dependency unavailable (`risk-engine` checks Redis; `billing-ledger` checks PostgreSQL only, not downstream `risk-engine`)
   - `POST /api/v1/risk/evaluate` -> `{"account_id","amount_cents","simulate_work_ms"}` -> `200 OK` with `decision` (`allow` when `amount_cents <= 1000000` and window count `<= RISK_RATE_LIMIT`, else `deny`) and `instance_id`
+  - **Redis Rate-Limit State**: `risk-engine` tracks per-account rolling window counts under Redis key `risk:count:<account_id>` with a 60-second TTL (`1 <= TTL <= 60`, initialized when the counter starts and not reset on subsequent increments).
   - `POST /api/v1/billing/charge` -> `{"account_id","amount_cents","idempotency_key","simulate_work_ms"}` -> `200 OK` with `balance_cents`, `replayed` (`false` on first apply, `true` on duplicate key), `risk_decision`; `403` with `{"error":"risk_denied"}` on deny; `400` on invalid input
   - `GET /api/v1/billing/accounts/{account_id}` -> `200 OK` with `account_id`, `balance_cents`, `charge_count`; `404` if absent

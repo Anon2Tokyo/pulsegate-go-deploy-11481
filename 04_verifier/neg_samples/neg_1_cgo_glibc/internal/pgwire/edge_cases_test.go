@@ -2,6 +2,7 @@ package pgwire
 
 import (
 	"context"
+	"encoding/base64"
 	"strings"
 	"sync"
 	"testing"
@@ -48,4 +49,22 @@ func TestPoolContextCancellationConcurrent(t *testing.T) {
 		}()
 	}
 	wg.Wait()
+}
+
+func TestSCRAMSHA256RFC7677Vector(t *testing.T) {
+	// RFC 7677 Section 3 canonical SCRAM-SHA-256 test vector
+	clientFirstBare := "n=user,r=rOprNGfwEbeRWgbNEkqO"
+	serverFirst := "r=rOprNGfwEbeRWgbNEkqO%hvYDpWUa2RaTCAfuxFIlj)hNlF$k0,s=W22ZaJ0SNY7soEsUEjb6gQ==,i=4096"
+	clientFinal, serverSig, err := scramClientProof("pencil", clientFirstBare, serverFirst)
+	if err != nil {
+		t.Fatalf("scramClientProof failed: %v", err)
+	}
+	wantFinal := "c=biws,r=rOprNGfwEbeRWgbNEkqO%hvYDpWUa2RaTCAfuxFIlj)hNlF$k0,p=dHzbZapWIk4jUhN+Ute9ytag9zjfMHgsqmmiz7AndVQ="
+	if clientFinal != wantFinal {
+		t.Fatalf("clientFinal mismatch:\n got: %s\nwant: %s", clientFinal, wantFinal)
+	}
+	gotSigB64 := base64.StdEncoding.EncodeToString(serverSig)
+	if gotSigB64 != "6rriTRBi23WpRR/wtup+mMhUZUn/dB5nLTJRsjl95G4=" {
+		t.Fatalf("serverSig mismatch: got %s", gotSigB64)
+	}
 }

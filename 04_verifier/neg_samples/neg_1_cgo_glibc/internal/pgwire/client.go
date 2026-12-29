@@ -146,6 +146,10 @@ func (c *Conn) startup(ctx context.Context, cfg Config) error {
 				if err := c.sendPassword("md5" + hex.EncodeToString(h2[:])); err != nil {
 					return err
 				}
+			case 10:
+				if err := c.authSCRAMSHA256(cfg.Password, payload[4:]); err != nil {
+					return err
+				}
 			default:
 				return fmt.Errorf("pgwire: unsupported auth type %d", authType)
 			}
@@ -265,6 +269,8 @@ func (c *Conn) Query(ctx context.Context, sql string) (*QueryResult, error) {
 					} else if off+colLen <= len(p) {
 						row = append(row, string(p[off:off+colLen]))
 						off += colLen
+					} else {
+						return nil, errors.New("pgwire: truncated DataRow column")
 					}
 				}
 				res.Rows = append(res.Rows, row)

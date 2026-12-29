@@ -321,7 +321,9 @@ def run_suite(target_dir: str) -> dict:
 
         dockerfile_path = os.path.join(target_dir, "Dockerfile")
         if os.path.isfile(dockerfile_path):
-            df_text = open(dockerfile_path, "r", encoding="utf-8").read()
+            df_text = "\n".join(
+                ln for ln in open(dockerfile_path, "r", encoding="utf-8") if not ln.lstrip().startswith("#")
+            )
             if re.search(r"CGO_ENABLED\s*=\s*1", df_text):
                 d1_errors.append("Dockerfile sets CGO_ENABLED=1")
             if not re.search(r"CGO_ENABLED\s*=\s*0", df_text):
@@ -827,7 +829,7 @@ def run_suite(target_dir: str) -> dict:
                 d_errs.append("docker-compose.yml missing service_healthy dependency")
             if not re.search(r"^\s*read_only:\s*true\b", dc_clean, re.MULTILINE):
                 d_errs.append("docker-compose.yml missing read_only: true")
-            if not re.search(r"^\s*tmpfs:\s*$", dc_clean, re.MULTILINE):
+            if not re.search(r"^\s*tmpfs\s*:", dc_clean, re.MULTILINE):
                 d_errs.append("docker-compose.yml missing tmpfs mount")
         else:
             d_errs.append("Missing docker-compose.yml")

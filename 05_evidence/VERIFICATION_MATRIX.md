@@ -20,4 +20,4 @@ Executed against real local **PostgreSQL 15.20**, **Redis 7.0.15**, **Nginx 1.22
 
 - `gofmt -l 02_initial_workspace 03_reference_solutions 04_verifier/neg_samples`: `0` unformatted files.
 - `go vet ./...` on `solution_a` and `solution_b`: exit `0`.
-- `go test -race -count=1 -v ./...` on `solution_a` and `solution_b`: `3/3 PASS`, `0` data races.
+- `go test -race -count=1 -v ./...` on `solution_a` and `solution_b`: `4/4 PASS`, `0` data races.
