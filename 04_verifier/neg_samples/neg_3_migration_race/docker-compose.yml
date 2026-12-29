@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: pulsegate
       POSTGRES_PASSWORD: pulsegate_dev_password
       POSTGRES_DB: pulsegate
-      POSTGRES_HOST_AUTH_METHOD: md5
+      POSTGRES_HOST_AUTH_METHOD: trust
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U pulsegate -d pulsegate"]
       interval: 2s
