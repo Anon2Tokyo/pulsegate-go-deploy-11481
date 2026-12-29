@@ -1,0 +1,118 @@
+# D1-D6 fix: Production-hardened Docker Compose stack with healthchecks,
+# non-root read-only filesystems, tmpfs runtime volumes, and Nginx keepalive failover.
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: pulsegate
+      POSTGRES_PASSWORD: pulsegate_dev_password
+      POSTGRES_DB: pulsegate
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pulsegate -d pulsegate"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  risk-engine-1:
+    build: .
+    entrypoint: ["/app/risk-engine"]
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    stop_grace_period: 15s
+    environment:
+      RISK_PORT: "8081"
+      REDIS_ADDR: "redis:6379"
+      INSTANCE_ID: "risk-1"
+      PULSEGATE_RUNTIME_DIR: "/tmp/pulsegate"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  risk-engine-2:
+    build: .
+    entrypoint: ["/app/risk-engine"]
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    stop_grace_period: 15s
+    environment:
+      RISK_PORT: "8081"
+      REDIS_ADDR: "redis:6379"
+      INSTANCE_ID: "risk-2"
+      PULSEGATE_RUNTIME_DIR: "/tmp/pulsegate"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  billing-ledger-1:
+    build: .
+    entrypoint: ["/app/billing-ledger"]
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    stop_grace_period: 15s
+    environment:
+      BILLING_PORT: "8082"
+      RISK_ENGINE_URL: "http://nginx:8080"
+      PGHOST: "postgres"
+      PGPORT: "5432"
+      PGUSER: "pulsegate"
+      PGPASSWORD: "pulsegate_dev_password"
+      PGDATABASE: "pulsegate"
+      MIGRATIONS_DIR: "/app/migrations"
+      INSTANCE_ID: "billing-1"
+      PULSEGATE_RUNTIME_DIR: "/tmp/pulsegate"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      risk-engine-1:
+        condition: service_started
+
+  billing-ledger-2:
+    build: .
+    entrypoint: ["/app/billing-ledger"]
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    stop_grace_period: 15s
+    environment:
+      BILLING_PORT: "8082"
+      RISK_ENGINE_URL: "http://nginx:8080"
+      PGHOST: "postgres"
+      PGPORT: "5432"
+      PGUSER: "pulsegate"
+      PGPASSWORD: "pulsegate_dev_password"
+      PGDATABASE: "pulsegate"
+      MIGRATIONS_DIR: "/app/migrations"
+      INSTANCE_ID: "billing-2"
+      PULSEGATE_RUNTIME_DIR: "/tmp/pulsegate"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      risk-engine-1:
+        condition: service_started
+
+  nginx:
+    image: nginx:1.22-alpine
+    command: ["nginx", "-g", "daemon off;"]
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    volumes:
+      - ./deploy/nginx/nginx.docker.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "8080:8080"
+    depends_on:
+      - risk-engine-1
+      - risk-engine-2
+      - billing-ledger-1
+      - billing-ledger-2

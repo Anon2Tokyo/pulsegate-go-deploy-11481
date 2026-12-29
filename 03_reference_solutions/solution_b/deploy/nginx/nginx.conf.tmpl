@@ -1,0 +1,62 @@
+worker_processes 1;
+pid __RUN_DIR__/nginx.pid;
+error_log __RUN_DIR__/nginx_error.log warn;
+
+events {
+    worker_connections 256;
+}
+
+http {
+    access_log __RUN_DIR__/nginx_access.log;
+    client_body_temp_path __RUN_DIR__/body;
+    proxy_temp_path __RUN_DIR__/proxy;
+    fastcgi_temp_path __RUN_DIR__/fastcgi;
+    uwsgi_temp_path __RUN_DIR__/uwsgi;
+    scgi_temp_path __RUN_DIR__/scgi;
+
+    # D2 fix (Solution B): least_conn + keepalive 16 + passive health eviction.
+    upstream risk_upstream {
+        least_conn;
+        server __RISK_UPSTREAM_1__ max_fails=1 fail_timeout=4s;
+        server __RISK_UPSTREAM_2__ max_fails=1 fail_timeout=4s;
+        keepalive 16;
+        keepalive_requests 1000;
+    }
+
+    upstream billing_upstream {
+        least_conn;
+        server __BILLING_UPSTREAM__ max_fails=1 fail_timeout=4s;
+        keepalive 16;
+    }
+
+    server {
+        listen __LISTEN_ADDR__;
+
+        location /api/v1/risk/ {
+            proxy_pass http://risk_upstream;
+            proxy_http_version 1.1;
+            proxy_set_header Connection "";
+            proxy_set_header Host $host;
+            proxy_connect_timeout 1s;
+            proxy_read_timeout 10s;
+            proxy_next_upstream error timeout invalid_header http_502 http_503 http_504 non_idempotent;
+            proxy_next_upstream_tries 3;
+        }
+
+        location /api/v1/billing/ {
+            proxy_pass http://billing_upstream;
+            proxy_http_version 1.1;
+            proxy_set_header Connection "";
+            proxy_set_header Host $host;
+            proxy_connect_timeout 1s;
+            proxy_read_timeout 15s;
+            proxy_next_upstream error timeout invalid_header http_502 http_503 http_504 non_idempotent;
+            proxy_next_upstream_tries 2;
+        }
+
+        location /healthz {
+            default_type application/json;
+            return 200 '{"status":"ok","service":"nginx-gateway"}';
+        }
+    }
+}

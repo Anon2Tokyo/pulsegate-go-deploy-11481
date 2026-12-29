@@ -1,0 +1,76 @@
+# BUG (D2, D3, D6): Missing service_healthy dependencies, missing read_only + tmpfs
+# runtime isolation, and single-shot startup prone to migration race.
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: pulsegate
+      POSTGRES_PASSWORD: pulsegate_dev_password
+      POSTGRES_DB: pulsegate
+
+  redis:
+    image: redis:7-alpine
+
+  risk-engine-1:
+    build: .
+    entrypoint: ["/app/risk-engine"]
+    environment:
+      RISK_PORT: "8081"
+      REDIS_ADDR: "redis:6379"
+      INSTANCE_ID: "risk-1"
+    depends_on:
+      - redis
+
+  risk-engine-2:
+    build: .
+    entrypoint: ["/app/risk-engine"]
+    environment:
+      RISK_PORT: "8081"
+      REDIS_ADDR: "redis:6379"
+      INSTANCE_ID: "risk-2"
+    depends_on:
+      - redis
+
+  billing-ledger-1:
+    build: .
+    entrypoint: ["/app/billing-ledger"]
+    environment:
+      BILLING_PORT: "8082"
+      RISK_ENGINE_URL: "http://nginx:8080"
+      PGHOST: "postgres"
+      PGPORT: "5432"
+      PGUSER: "pulsegate"
+      PGPASSWORD: "pulsegate_dev_password"
+      PGDATABASE: "pulsegate"
+      MIGRATIONS_DIR: "/app/migrations"
+      INSTANCE_ID: "billing-1"
+    depends_on:
+      - postgres
+      - risk-engine-1
+
+  billing-ledger-2:
+    build: .
+    entrypoint: ["/app/billing-ledger"]
+    environment:
+      BILLING_PORT: "8082"
+      RISK_ENGINE_URL: "http://nginx:8080"
+      PGHOST: "postgres"
+      PGPORT: "5432"
+      PGUSER: "pulsegate"
+      PGPASSWORD: "pulsegate_dev_password"
+      PGDATABASE: "pulsegate"
+      MIGRATIONS_DIR: "/app/migrations"
+      INSTANCE_ID: "billing-2"
+    depends_on:
+      - postgres
+      - risk-engine-1
+
+  nginx:
+    image: nginx:1.22-alpine
+    ports:
+      - "8080:8080"
+    depends_on:
+      - risk-engine-1
+      - risk-engine-2
+      - billing-ledger-1
+      - billing-ledger-2

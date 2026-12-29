@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+
+OUT_DIR="${1:-./bin}"
+mkdir -p "$OUT_DIR"
+
+# D1 fix: Pure static Linux ELF binaries (CGO_ENABLED=0, zero glibc dynamic dependency).
+export CGO_ENABLED=0
+export GOOS="${GOOS:-linux}"
+export GOARCH="${GOARCH:-amd64}"
+
+go build -trimpath -ldflags="-s -w" -o "$OUT_DIR/risk-engine" ./cmd/risk-engine
+go build -trimpath -ldflags="-s -w" -o "$OUT_DIR/billing-ledger" ./cmd/billing-ledger

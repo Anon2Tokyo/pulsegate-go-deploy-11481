@@ -1,0 +1,46 @@
+worker_processes 1;
+pid __RUN_DIR__/nginx.pid;
+error_log __RUN_DIR__/nginx_error.log warn;
+
+events {
+    worker_connections 256;
+}
+
+http {
+    access_log __RUN_DIR__/nginx_access.log;
+    client_body_temp_path __RUN_DIR__/body;
+    proxy_temp_path __RUN_DIR__/proxy;
+    fastcgi_temp_path __RUN_DIR__/fastcgi;
+    uwsgi_temp_path __RUN_DIR__/uwsgi;
+    scgi_temp_path __RUN_DIR__/scgi;
+
+    # BUG (D2): Missing keepalive pool, missing max_fails/fail_timeout tuning,
+    # missing proxy_http_version 1.1 & proxy_next_upstream retry for POST/502/503.
+    upstream risk_upstream {
+        server __RISK_UPSTREAM_1__;
+        server __RISK_UPSTREAM_2__;
+    }
+
+    upstream billing_upstream {
+        server __BILLING_UPSTREAM__;
+    }
+
+    server {
+        listen __LISTEN_ADDR__;
+
+        location /api/v1/risk/ {
+            proxy_pass http://risk_upstream;
+            proxy_next_upstream off;
+        }
+
+        location /api/v1/billing/ {
+            proxy_pass http://billing_upstream;
+            proxy_next_upstream off;
+        }
+
+        location /healthz {
+            return 200 '{"status":"ok","service":"nginx-gateway"}';
+            add_header Content-Type application/json;
+        }
+    }
+}
